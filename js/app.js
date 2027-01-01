@@ -664,7 +664,7 @@ const tmpVec = new THREE.Vector3();
 function getBaseCameraVectors() {
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   // 手机竖屏自动拉远，保证整个房间完整居中
-  const baseDist = aspect < 1 ? 11.2 / Math.max(aspect, 0.5) * 0.72 : 11.4;
+  const baseDist = aspect < 1 ? (11.4 / Math.max(aspect, 0.38)) * 0.98 : 11.4;
   const yaw = Math.PI / 4 + orbitYawOffset;
   const pitch = 0.62 + orbitPitchOffset;
   const lookY = aspect < 1 ? 0.95 : 1.05;
@@ -925,7 +925,8 @@ function updateRobotBubblePosition() {
   tmpVec.project(camera);
   const x = (tmpVec.x * 0.5 + 0.5) * window.innerWidth;
   const y = (-tmpVec.y * 0.5 + 0.5) * window.innerHeight;
-  robotBubble.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, x))}px`;
+  const halfW = Math.min(145, (robotBubble.offsetWidth || 240) / 2 + 12);
+  robotBubble.style.left = `${Math.max(halfW, Math.min(window.innerWidth - halfW, x))}px`;
   robotBubble.style.top = `${Math.max(84, Math.min(window.innerHeight - 60, y))}px`;
 }
 
