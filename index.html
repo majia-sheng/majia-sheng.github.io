@@ -3,63 +3,153 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#14122B" />
-  <title>深夜 AI 小屋</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314122B'/%3E%3Ccircle cx='32' cy='28' r='13' fill='%23FFB86B'/%3E%3Crect x='18' y='44' width='28' height='8' rx='4' fill='%235CE1E6'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#030408" />
+  <meta name="description" content="深色电影感光学折射与玻璃色散交互装置" />
+  <title>LUMEN · 光在暗处折射</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23f5f8ff'/%3E%3Cstop offset='40%25' stop-color='%237be3ff'/%3E%3Cstop offset='75%25' stop-color='%239b7bff' stop-opacity='0.6'/%3E%3Cstop offset='100%25' stop-color='%23030408' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23030408'/%3E%3Ccircle cx='32' cy='32' r='22' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23ffd6a5' stroke-opacity='0.65' stroke-width='1.5'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
-  <!-- 3D 房间画布 -->
-  <div id="stage-wrap">
-    <canvas id="room-canvas" aria-label="深夜 AI 小屋 3D 交互房间"></canvas>
+  <!-- Fixed Optical WebGL Stage -->
+  <div id="stage-wrap" aria-hidden="true">
+    <canvas id="optical-canvas"></canvas>
+    <!-- Graceful CSS Optical Fallback (visible only if WebGL is unavailable) -->
+    <div id="css-fallback" class="css-fallback" hidden>
+      <div class="fallback-orb fallback-orb--core"></div>
+      <div class="fallback-orb fallback-orb--cyan"></div>
+      <div class="fallback-orb fallback-orb--violet"></div>
+      <div class="fallback-ring fallback-ring--a"></div>
+      <div class="fallback-ring fallback-ring--b"></div>
+    </div>
+    <div class="stage-vignette"></div>
+    <div class="stage-grain"></div>
+    <div id="cursor-halo" class="cursor-halo"></div>
   </div>
 
-  <!-- 开场黑屏幕布与跳过按钮 -->
-  <div id="intro-curtain" role="presentation">
-    <h1 class="intro-title">深夜 AI 小屋</h1>
-    <p class="intro-sub">正在点亮暖橙色台灯…</p>
-  </div>
-  <button type="button" id="skip-intro-btn">跳过开场</button>
-
-  <!-- 顶部 HUD -->
-  <header id="hud">
-    <div class="hud-left">
-      <div class="brand-pill">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-name">深夜 AI 小屋</span>
-      </div>
-      <button type="button" id="egg-btn" class="hud-btn warm" title="查看彩蛋进度">✨ 已发现 0/3</button>
+  <!-- Whisper-Quiet Minimal HUD -->
+  <header class="hud-top">
+    <div class="hud-brand" aria-live="polite">
+      <span id="hud-index" class="hud-index">01 / 04</span>
+      <span class="hud-sep" aria-hidden="true"></span>
+      <span id="hud-chapter" class="hud-chapter">OPTICAL CORE</span>
     </div>
-    <div class="hud-right">
-      <button type="button" id="sound-btn" class="hud-btn" aria-pressed="false">🔇 音效关</button>
-      <button type="button" id="quick-btn" class="hud-btn">📋 快速浏览</button>
-    </div>
+    <button id="motion-toggle" class="hud-pill" type="button" aria-pressed="false" title="切换动态幅度">
+      <span class="hud-dot" aria-hidden="true"></span>
+      <span id="motion-label">光学动态</span>
+    </button>
   </header>
 
-  <!-- 悬停标签、小机器人对话气泡、Toast -->
-  <div id="hover-label" role="status" aria-live="polite"></div>
-  <div id="robot-bubble" role="status" aria-live="polite"></div>
-  <div id="toast" role="status" aria-live="polite"></div>
-
-  <!-- 底部操作提示 -->
-  <div id="bottom-hint">点击屋里的电脑、书架、手机、电视、窗户、信箱或小机器人探索 · 单指拖动轻转视角</div>
-
-  <!-- 物件详情弹窗 -->
-  <div id="panel-overlay" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-    <div id="panel-card" class="panel-card">
-      <div class="panel-header">
-        <div class="panel-title-wrap">
-          <h2 id="panel-title" class="panel-title"></h2>
-          <span id="panel-badge" class="badge" style="display:none;"></span>
-        </div>
-        <button type="button" id="panel-back-btn" class="back-btn">← 返回房间</button>
-      </div>
-      <div id="panel-body" class="panel-body"></div>
+  <!-- Right Vertical Scroll Progress Hairline -->
+  <nav class="scroll-rail" aria-label="章节进度">
+    <div class="rail-track">
+      <div id="rail-fill" class="rail-fill"></div>
     </div>
-  </div>
+    <div class="rail-stops">
+      <button class="rail-stop is-active" type="button" data-scroll-target="0" aria-label="01 序幕">
+        <span>01</span>
+      </button>
+      <button class="rail-stop" type="button" data-scroll-target="0.34" aria-label="02 色散">
+        <span>02</span>
+      </button>
+      <button class="rail-stop" type="button" data-scroll-target="0.68" aria-label="03 景深">
+        <span>03</span>
+      </button>
+      <button class="rail-stop" type="button" data-scroll-target="1" aria-label="04 静谧">
+        <span>04</span>
+      </button>
+    </div>
+  </nav>
 
-  <!-- 快速浏览模式（普通列表页 / 无 WebGL 自动降级） -->
-  <main id="quick-browse" aria-label="快速浏览列表页"></main>
+  <!-- Fixed Interactive Overlay Planes Driven Continuously by Scroll -->
+  <main class="optical-overlay" id="optical-overlay">
+    <!-- Chapter 01 · Hero -->
+    <section class="chapter-plane chapter-plane--hero" data-chapter="0" data-center="0.0" data-span="0.28">
+      <div class="hero-content">
+        <p class="eyebrow">OPTICAL STUDY · 01</p>
+        <h1 class="hero-title">光在暗处折射</h1>
+        <p class="hero-sub">移动光标或单指轻滑感知视差 · 向下滚动穿行景深</p>
+      </div>
+      <div class="scroll-cue" aria-hidden="true">
+        <span class="scroll-cue-line"></span>
+        <span class="scroll-cue-text">SCROLL</span>
+      </div>
+    </section>
+
+    <!-- Chapter 02 · Dispersion -->
+    <section class="chapter-plane chapter-plane--dispersion" data-chapter="1" data-center="0.34" data-span="0.28">
+      <div class="card-cluster card-cluster--left">
+        <article class="glass-card glass-card--primary" data-depth="1.0">
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div class="card-kicker">02 · 色散 / DISPERSION</div>
+          <h2 class="card-title">光谱在曲面边缘分裂</h2>
+          <p class="card-body">白光穿过高折射率玻璃壳层，按波长偏移出冷青、电紫与暖琥珀的棱镜晕边。</p>
+          <div class="card-metrics">
+            <span>IOR 1.52</span>
+            <span>λ 420–680nm</span>
+            <span>FRESNEL</span>
+          </div>
+        </article>
+
+        <article class="glass-card glass-card--secondary" data-depth="1.45">
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div class="card-kicker">REFRACTION ANGLE</div>
+          <p class="card-body">视角每一次细微偏转，都会重新计算光核与曲面的反射干涉。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Chapter 03 · Spatial Depth -->
+    <section class="chapter-plane chapter-plane--depth" data-chapter="2" data-center="0.68" data-span="0.28">
+      <div class="depth-stage">
+        <article class="glass-card glass-card--depth-lead" data-depth="0.9">
+          <div class="card-sheen" aria-hidden="true"></div>
+          <div class="card-kicker">03 · 景深 / SPATIAL DEPTH</div>
+          <h2 class="card-title">多维悬浮光场</h2>
+          <p class="card-body">前景微粒、轨道环与深空光晕分布在独立 Z 轴平面，以缓慢阻尼产生电影级空间视差。</p>
+        </article>
+
+        <div class="depth-layers">
+          <article class="glass-card glass-card--chip" data-depth="1.55">
+            <div class="card-sheen" aria-hidden="true"></div>
+            <span class="chip-index">Z +3.2</span>
+            <span class="chip-name">前景微粒散景</span>
+            <span class="chip-en">FOREGROUND BOKEH</span>
+          </article>
+
+          <article class="glass-card glass-card--chip" data-depth="1.15">
+            <div class="card-sheen" aria-hidden="true"></div>
+            <span class="chip-index">Z 0.0</span>
+            <span class="chip-name">棱镜环与光核</span>
+            <span class="chip-en">ORBITAL PRISM</span>
+          </article>
+
+          <article class="glass-card glass-card--chip" data-depth="0.75">
+            <div class="card-sheen" aria-hidden="true"></div>
+            <span class="chip-index">Z -6.4</span>
+            <span class="chip-name">深空焦散场</span>
+            <span class="chip-en">ABYSSAL CAUSTICS</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 04 · Stillness -->
+    <section class="chapter-plane chapter-plane--stillness" data-chapter="3" data-center="1.0" data-span="0.26">
+      <article class="glass-card glass-card--monolith" data-depth="0.85">
+        <div class="card-sheen" aria-hidden="true"></div>
+        <div class="card-kicker">04 · 静谧 / STILLNESS</div>
+        <h2 class="card-title monolith-title">余光归于平衡</h2>
+        <p class="card-body">所有折射、粒子与轨迹在暗夜中缓缓收敛，只余呼吸般的微光。</p>
+        <div class="monolith-actions">
+          <button id="back-to-top" class="glass-btn" type="button">返回序幕</button>
+          <a class="glass-link" href="https://github.com/majia-sheng" target="_blank" rel="noopener noreferrer">@majia-sheng</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Scroll Runway (drives continuous 0 -> 1 scroll progress) -->
+  <div class="scroll-runway" aria-hidden="true"></div>
 
   <script type="module" src="./js/app.js"></script>
 </body>

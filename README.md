@@ -1,44 +1,16 @@
-# 深夜 AI 小屋
+# LUMEN · 光在暗处折射
 
-一个纯静态、零外部 CDN、零外部模型文件的低多边形 3D 个人空间网站，部署于 GitHub Pages。
+A dark cinematic optical glass and chromatic dispersion interactive web installation, deployed on GitHub Pages at [https://majia-sheng.github.io/](https://majia-sheng.github.io/).
 
-- **在线访问**：https://majia-sheng.github.io/
-- **技术栈**：纯 HTML / CSS / ES Modules JS + 本地内置 Three.js（位于 `vendor/`）
+## Visual & Shader Architecture
+- **Near-Black Cinematic Space**: Obsidian abyssal stage (`#030408`) with atmospheric caustic backdrop, subtle film grain, and vignette.
+- **Custom GLSL Optical Shaders**:
+  - **Luminous Core (光核)**: 3D procedural value-noise vertex morphing + Fresnel iridescent caustics.
+  - **Refractive Dispersive Glass Shell (玻璃折射与色散)**: Wavelength-split RGB refraction (`IOR 1.46 / 1.52 / 1.58`) and thin-film spectral iridescence across a sculpted glass torus-knot and outer lens.
+  - **Spatial Depth**: 3 orbiting precision glass rings, 18 floating faceted crystal shards, and 1,900+ multi-depth optical bokeh particles.
+- **Floating Frosted Glass Cards**: `backdrop-filter` frosted panels with 1px prismatic borders, 3D tilt, and live cursor-tracking specular highlights.
 
-## 功能一览
-
-- **等距视角低多边形 3D 房间**：深蓝紫 `#14122B` 为底，搭配暖橙台灯 `#FFB86B` 与青色屏幕光 `#5CE1E6`。
-- **开场动画**：黑屏 → 台灯点亮 → 镜头推进 → 小机器人挥手欢迎（支持随时点击「跳过开场」，并自动尊重系统的「减少动态效果」设置）。
-- **自主漫步的小机器人**：在房间内自由走动、眼睛跟随鼠标或手指，点击弹出本地预设对话（不调用任何 API）。
-- **6 个可交互物件**（悬停发光显名，点击飞镜头打开内容并支持返回）：
-  - **电脑**：迷你桌面系统，支持点击图标打开并自由拖动项目窗口
-  - **书架**：代表作 **VOXIS**（纯离线英语学习安卓 App，内置美式离线发音，23,384 词，四级/六级/雅思/日常四本词书）与可翻转单词卡
-  - **手机**：AI 操控安卓手机实验室
-  - **电视**：视频作品频道
-  - **窗户**：平滑切换白天 / 深夜光影
-  - **信箱**：公开联系方式
-- **3 个隐藏彩蛋**（左上角显示 `已发现 x/3`）：
-  1. 连点台灯 5 次：开启/关闭深夜派对灯模式
-  2. 连点小机器人 5 次：触发开心转圈舞
-  3. 点击桌上的热咖啡杯：深夜续命咖啡热气爆发
-- **右上角工具栏**：本地 Web Audio 合成音效开关（默认关闭）、「快速浏览」普通列表模式（不支持 WebGL 或持续卡顿时也会自动切换）。
-
-## 如何修改网站内容
-
-所有文字、项目列表、VOXIS 单词卡、视频频道、联系方式和小机器人台词都集中在 **`js/content.js`** 一个文件里：
-
-1. 在 GitHub 仓库页面打开 `js/content.js`，点击右上角铅笔图标在线编辑（或在本地修改后 `git push` 到 `main` 分支）。
-2. 按文件里的中文注释修改对应字段，例如：
-   - `computer.projects`：增删电脑桌面里的项目窗口
-   - `bookshelf.flashcards`：增删 VOXIS 可翻转单词卡
-   - `phone.cards` / `tv.channels`：把「装修中」替换成实际作品介绍或链接
-   - `mailbox.links`：添加你愿意公开的社交主页链接（注意不要写入未授权的真实姓名、手机号、私人邮箱或住址）
-   - `robotDialogues`：自定义小机器人台词
-3. 保存并提交到 `main` 分支后，GitHub Pages 通常会在 1~2 分钟内自动更新。
-
-## 本地预览
-
-```bash
-python3 -m http.server 8080
-# 浏览器打开 http://localhost:8080
-```
+## Interactions
+- **Slow Damped Mouse / Touch Follow**: Continuous frame-rate-independent exponential damping steers camera parallax, optical shell tilt, prism depth separation, and glass card specular sheen on both desktop mouse and mobile single-finger touch.
+- **Continuous Scroll-Driven Motion**: Smooth spline-interpolated 4-chapter camera and shader choreography (`01 OPTICAL CORE` → `02 DISPERSION` → `03 SPATIAL DEPTH` → `04 STILLNESS`) with zero abrupt jumps.
+- **Zero External Dependencies**: Pure static HTML/CSS/JS + vendored Three.js (`vendor/`), no external CDNs or web fonts, `prefers-reduced-motion` aware, with a graceful CSS optical fallback if WebGL is unavailable.
