@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050507" />
-  <meta name="description" content="沉光 — 精密光学介质、缓慢视差与景深过渡的深色交互体验。" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23050507'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e6d3ba' stroke-width='1.4' opacity='0.85'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%23eceae4'/%3E%3C/svg%3E" />
-  <title>沉光</title>
+  <meta name="theme-color" content="#030408" />
+  <meta name="description" content="沉光 — 轨道光学、地球夜城、数据流涌与同轴镜组的电影级交互体验。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23030408'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%239cc7e8' stroke-width='1.2' opacity='0.8'/%3E%3Ccircle cx='16' cy='16' r='5.8' fill='none' stroke='%23e6caa0' stroke-width='1.1' opacity='0.9'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23f2efe9'/%3E%3C/svg%3E" />
+  <title>沉光 · 轨境光学</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
   <script type="importmap">
     {
@@ -17,28 +20,45 @@
   </script>
 </head>
 <body>
-  <!-- 3D 光学画布 -->
+  <!-- 3D 光学与轨道地球主画布 -->
   <div id="stage" class="stage" aria-hidden="true">
     <canvas id="optical-canvas"></canvas>
-    <div class="fallback-optics" aria-hidden="true">
-      <div class="fallback-ribbon"></div>
-      <div class="fallback-lens"></div>
-      <div class="fallback-ring"></div>
-    </div>
+    <canvas id="fallback-canvas" class="fallback-canvas"></canvas>
   </div>
 
-  <!-- 电影感暗角与极细胶片颗粒 -->
-  <div class="vignette" aria-hidden="true"></div>
+  <!-- 电影感暗角、光圈呼吸与极细胶片颗粒 -->
+  <div class="aperture-vignette" id="aperture-vignette" aria-hidden="true"></div>
   <div class="film-grain" aria-hidden="true"></div>
+  <div class="corner-marks" aria-hidden="true">
+    <span class="cm cm-tl"></span>
+    <span class="cm cm-tr"></span>
+    <span class="cm cm-bl"></span>
+    <span class="cm cm-br"></span>
+  </div>
+
+  <!-- 桌面端极细光学准星 -->
+  <div class="reticle" id="reticle" aria-hidden="true">
+    <span class="reticle-ring"></span>
+    <span class="reticle-dot"></span>
+  </div>
 
   <!-- 极简顶栏 -->
   <header class="topbar">
-    <a class="brand" href="#chapter-1" aria-label="返回顶部">
+    <a class="brand" href="#chapter-1" aria-label="返回首章">
       <span class="brand-dot" aria-hidden="true"></span>
       <span class="brand-name">沉光</span>
+      <span class="brand-sub">轨境光学</span>
     </a>
+
+    <nav class="mode-switcher" role="group" aria-label="光学氛围模式">
+      <button type="button" class="mode-btn is-active" data-mode="sunk" aria-pressed="true">沉光</button>
+      <button type="button" class="mode-btn" data-mode="night" aria-pressed="false">夜城</button>
+      <button type="button" class="mode-btn" data-mode="flux" aria-pressed="false">流涌</button>
+      <button type="button" class="mode-btn" data-mode="void" aria-pressed="false">深空</button>
+    </nav>
+
     <div class="topbar-right">
-      <span class="chapter-readout" id="chapter-readout" aria-live="polite">一 / 四</span>
+      <span class="chapter-readout" id="chapter-readout" aria-live="polite">一 / 五</span>
       <span class="topbar-sep" aria-hidden="true"></span>
       <button
         type="button"
@@ -52,109 +72,234 @@
     </div>
   </header>
 
-  <!-- 右侧极细滚动进度轨 -->
-  <aside class="progress-rail" aria-hidden="true">
+  <!-- 左下实时光学与轨道遥测刻度 -->
+  <aside class="telemetry-bar" aria-label="实时光学与轨道读数">
+    <div class="tele-item">
+      <span class="tele-label">轨高</span>
+      <span class="tele-val" id="tele-alt">418.4 km</span>
+    </div>
+    <span class="tele-div" aria-hidden="true"></span>
+    <div class="tele-item">
+      <span class="tele-label">流率</span>
+      <span class="tele-val" id="tele-flux">12.8 T/s</span>
+    </div>
+    <span class="tele-div" aria-hidden="true"></span>
+    <div class="tele-item">
+      <span class="tele-label">焦距</span>
+      <span class="tele-val" id="tele-focal">85 mm</span>
+    </div>
+    <span class="tele-div" aria-hidden="true"></span>
+    <div class="tele-item">
+      <span class="tele-label">色散</span>
+      <span class="tele-val" id="tele-disp">0.42</span>
+    </div>
+    <span class="tele-div" aria-hidden="true"></span>
+    <div class="tele-item">
+      <span class="tele-label">倾角</span>
+      <span class="tele-val" id="tele-tilt">23.4°</span>
+    </div>
+  </aside>
+
+  <!-- 右侧极细滚动进度轨与章节锚点 -->
+  <aside class="progress-rail" aria-label="章节导航">
     <div class="progress-track">
       <div class="progress-indicator" id="progress-indicator"></div>
+    </div>
+    <div class="rail-nodes">
+      <a href="#chapter-1" class="rail-node is-active" data-idx="0" aria-label="初光"><span>初光</span></a>
+      <a href="#chapter-2" class="rail-node" data-idx="1" aria-label="流涌"><span>流涌</span></a>
+      <a href="#chapter-3" class="rail-node" data-idx="2" aria-label="夜城"><span>夜城</span></a>
+      <a href="#chapter-4" class="rail-node" data-idx="3" aria-label="镜组"><span>镜组</span></a>
+      <a href="#chapter-5" class="rail-node" data-idx="4" aria-label="归寂"><span>归寂</span></a>
     </div>
   </aside>
 
   <!-- 连续滚动驱动内容层 -->
   <main class="scroll-flow" id="scroll-flow">
-    <!-- 第一章：折射（首屏） -->
-    <section class="chapter chapter-hero" id="chapter-1" data-chapter="0" data-label="一 / 四">
-      <div class="hero-inner reveal-block" data-reveal>
+    <!-- 第一章：初光 · 轨境 -->
+    <section class="chapter chapter-hero" id="chapter-1" data-chapter="0" data-label="一 / 五">
+      <div class="chapter-focus" data-focus>
         <div class="hero-copy">
-          <p class="eyebrow">一 · 折射</p>
+          <p class="eyebrow">一 · 初光 · 轨境</p>
           <h1 class="display-title">光在暗处成型</h1>
-          <p class="lead-line">精密介质、缓慢视差与景深过渡</p>
+          <p class="lead-line">透过同轴光学镜组，俯瞰蓝色大气边缘、夜幕城光与环绕行星的无声流涌。</p>
         </div>
+
+        <div class="hero-meta">
+          <div class="meta-pill">
+            <span class="meta-k">介质</span>
+            <span class="meta-v">高透非球面光学晶体</span>
+          </div>
+          <div class="meta-pill">
+            <span class="meta-k">视场</span>
+            <span class="meta-v">低轨晨昏线与大气散射层</span>
+          </div>
+          <div class="meta-pill">
+            <span class="meta-k">交互</span>
+            <span class="meta-v">阻尼视差 · 速度跃迁 · 景深对焦</span>
+          </div>
+        </div>
+
         <div class="scroll-cue" id="scroll-cue" aria-hidden="true">
-          <span class="scroll-cue-text">向下滚动</span>
+          <span class="scroll-cue-text">向下潜入轨道</span>
           <span class="scroll-cue-line"></span>
         </div>
       </div>
     </section>
 
-    <!-- 第二章：介质（悬浮暗玻璃卡片） -->
-    <section class="chapter chapter-medium" id="chapter-2" data-chapter="1" data-label="二 / 四">
-      <div class="medium-grid">
-        <div class="medium-intro reveal-block" data-reveal>
-          <p class="eyebrow">二 · 介质</p>
-          <h2 class="section-title">以物理曲率塑光</h2>
-          <p class="section-desc">光线穿过高透晶体与倒角金属，在克制的暗调空间里呈现真实折射与薄膜干涉。</p>
+    <!-- 第二章：星链 · 流涌 -->
+    <section class="chapter chapter-flow" id="chapter-2" data-chapter="1" data-label="二 / 五">
+      <div class="chapter-focus split-layout" data-focus>
+        <div class="chapter-intro">
+          <p class="eyebrow">二 · 星链 · 流涌</p>
+          <h2 class="section-title">脉冲越过弧线</h2>
+          <p class="section-desc">二十六道大圆光弧跨越洋面与大陆，携光束脉冲沿重力场弧线奔涌；滑动愈急，流率与前景色散愈发炽烈。</p>
         </div>
 
         <div class="glass-stack">
-          <article class="glass-card reveal-block" data-reveal data-depth="0.18">
+          <article class="glass-card" data-focus-node="flux-arcs">
             <div class="card-head">
               <span class="card-index">〇一</span>
-              <h3 class="card-title">折射</h3>
+              <h3 class="card-title">大圆光弧</h3>
+              <span class="card-tag">洲际跃迁</span>
             </div>
-            <p class="card-body">光线穿过曲率不同的晶体介质，在边缘发生精密偏折与微弱色散。</p>
+            <p class="card-body">自海岸枢纽升起的光纤弧线，在曲率之上以高频微光脉冲彼此应答。</p>
           </article>
 
-          <article class="glass-card glass-card-offset reveal-block" data-reveal data-depth="0.32">
+          <article class="glass-card glass-card-offset" data-focus-node="flux-particles">
             <div class="card-head">
               <span class="card-index">〇二</span>
-              <h3 class="card-title">干涉</h3>
+              <h3 class="card-title">粒子流场</h3>
+              <span class="card-tag">三层纵深</span>
             </div>
-            <p class="card-body">掠射角处的薄膜干涉折射出极克制的冷银与香槟微光，而非喧哗色块。</p>
+            <p class="card-body">近景散景微粒随滚动速度拉长成细密光丝，中景轨道尘埃与深空星幕逐层分离。</p>
           </article>
 
-          <article class="glass-card reveal-block" data-reveal data-depth="0.24">
+          <article class="glass-card" data-focus-node="flux-warp">
             <div class="card-head">
               <span class="card-index">〇三</span>
-              <h3 class="card-title">曲面</h3>
+              <h3 class="card-title">惯性势能</h3>
+              <span class="card-tag">动态景深</span>
             </div>
-            <p class="card-body">每一道倒角与镜面弧度，都随光标移动与光位偏移缓慢重塑高光。</p>
+            <p class="card-body">滚动瞬间的角动量牵引镜头视场微张，色散边缘轻颤，停驻后又如液银般归于静谧。</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 第三章：景深（同轴镜组沿纵深展开） -->
-    <section class="chapter chapter-depth" id="chapter-3" data-chapter="2" data-label="三 / 四">
-      <div class="depth-layout">
-        <div class="depth-panel glass-card reveal-block" data-reveal data-depth="0.22">
-          <p class="eyebrow">三 · 景深</p>
-          <h2 class="section-title">层叠之间的距离</h2>
-          <p class="section-desc">随滚动展开的同轴镜组，让前景、介质与远景光场在纵深里自然分离。</p>
+    <!-- 第三章：夜城 · 微芒 -->
+    <section class="chapter chapter-night" id="chapter-3" data-chapter="2" data-label="三 / 五">
+      <div class="chapter-focus split-layout split-reverse" data-focus>
+        <div class="chapter-intro">
+          <p class="eyebrow">三 · 夜城 · 微芒</p>
+          <h2 class="section-title">暮线之下的灯海</h2>
+          <p class="section-desc">当晨昏线缓缓掠过云层，暗面海岸线上浮现温润的香槟琥珀光簇；每一粒微芒都在薄雾与瑞利蓝晕间轻轻呼吸。</p>
+        </div>
+
+        <div class="node-grid">
+          <article class="glass-card node-card" data-focus-node="night-cities">
+            <div class="card-head">
+              <span class="card-index">〇一</span>
+              <h3 class="card-title">海岸灯簇</h3>
+            </div>
+            <p class="card-body">沿大陆架与河口绵延的暖金灯火，在暗面呈现出克制而精密的颗粒质感。</p>
+            <div class="card-metric">
+              <span>色温</span>
+              <strong>2850 K</strong>
+            </div>
+          </article>
+
+          <article class="glass-card node-card" data-focus-node="night-atmosphere">
+            <div class="card-head">
+              <span class="card-index">〇二</span>
+              <h3 class="card-title">瑞利边缘</h3>
+            </div>
+            <p class="card-body">大气薄壳在掠射角折射出冰蓝与钴青渐层，暮线交界处渗出极细的琥珀余晖。</p>
+            <div class="card-metric">
+              <span>散射</span>
+              <strong>冰蓝 · 暮金</strong>
+            </div>
+          </article>
+
+          <article class="glass-card node-card" data-focus-node="night-clouds">
+            <div class="card-head">
+              <span class="card-index">〇三</span>
+              <h3 class="card-title">平流云带</h3>
+            </div>
+            <p class="card-body">程序生成的半透明云涡缓慢漂移，将下方灯海柔化为电影胶片般的微弱光晕。</p>
+            <div class="card-metric">
+              <span>云层</span>
+              <strong>多层漂移</strong>
+            </div>
+          </article>
+
+          <article class="glass-card node-card" data-focus-node="night-ocean">
+            <div class="card-head">
+              <span class="card-index">〇四</span>
+              <h3 class="card-title">洋面微镜</h3>
+            </div>
+            <p class="card-body">深海曲面承接掠射日光，仅在特定入射角泛起一道转瞬即逝的冷银高光。</p>
+            <div class="card-metric">
+              <span>反照</span>
+              <strong>镜面掠光</strong>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第四章：镜组 · 折射 -->
+    <section class="chapter chapter-lens" id="chapter-4" data-chapter="3" data-label="四 / 五">
+      <div class="chapter-focus lens-layout" data-focus>
+        <div class="lens-panel glass-card" data-focus-node="lens-explode">
+          <p class="eyebrow">四 · 镜组 · 折射</p>
+          <h2 class="section-title">同轴层叠的纵深</h2>
+          <p class="section-desc">前组非球面晶体、拉丝钛金倒角环、香槟刻度圈与后组镜片沿光轴大幅展开，行星地平线在多重曲率之间被重新雕琢。</p>
+
           <dl class="spec-list">
             <div class="spec-row">
               <dt>前组镜片</dt>
-              <dd>非球面高透光学晶体</dd>
+              <dd>高透弯月光学晶体 · 薄膜干涉</dd>
             </div>
             <div class="spec-row">
               <dt>中层结构</dt>
-              <dd>烟熏晶体环与拉丝钛金倒角</dd>
+              <dd>烟熏晶体外环 · 香槟钛金刻度圈</dd>
             </div>
             <div class="spec-row">
-              <dt>远景光场</dt>
-              <dd>缓动焦散丝带与微尘纵深</dd>
+              <dt>行星核心</dt>
+              <dd>实时程序地貌 · 瑞利大气 · 夜城灯海</dd>
+            </div>
+            <div class="spec-row">
+              <dt>光流场域</dt>
+              <dd>大圆脉冲光弧 · 速度拉伸散景粒子</dd>
             </div>
           </dl>
         </div>
       </div>
     </section>
 
-    <!-- 第四章：归静（回归平衡与极简落款） -->
-    <section class="chapter chapter-stillness" id="chapter-4" data-chapter="3" data-label="四 / 四">
-      <div class="stillness-inner reveal-block" data-reveal>
-        <p class="eyebrow">四 · 归静</p>
-        <h2 class="closing-title">静观光影流转</h2>
-        <p class="closing-note">镜组重新归于同轴平衡，在暗处保留一束克制的光。</p>
-        <footer class="site-footer">
+    <!-- 第五章：深空 · 归寂 -->
+    <section class="chapter chapter-closing" id="chapter-5" data-chapter="4" data-label="五 / 五">
+      <div class="chapter-focus closing-inner" data-focus>
+        <p class="eyebrow">五 · 深空 · 归寂</p>
+        <h2 class="closing-title">静观星流归轴</h2>
+        <p class="closing-note">镜组重新合拢于同轴平衡，行星与万千光弧在深空里继续缓慢自转，于暗处保留一束克制的光。</p>
+
+        <div class="closing-actions">
+          <button type="button" class="return-top-btn" id="return-top-btn">
+            <span>归零 · 返回首章</span>
+            <span class="btn-arrow" aria-hidden="true">↑</span>
+          </button>
           <a
             class="footer-link"
             href="https://github.com/majia-sheng/majia-sheng.github.io"
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span>GitHub · @majia-sheng</span>
+            <span>仓库 · @majia-sheng</span>
             <span class="footer-arrow" aria-hidden="true">↗</span>
           </a>
-        </footer>
+        </div>
       </div>
     </section>
   </main>
