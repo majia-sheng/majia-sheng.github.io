@@ -1,16 +1,18 @@
-# LUMEN · 光在暗处折射
+# 沉光
 
-A dark cinematic optical glass and chromatic dispersion interactive web installation, deployed on GitHub Pages at [https://majia-sheng.github.io/](https://majia-sheng.github.io/).
+深色电影感光学与物理玻璃交互站，部署于 [https://majia-sheng.github.io/](https://majia-sheng.github.io/)。
 
-## Visual & Shader Architecture
-- **Near-Black Cinematic Space**: Obsidian abyssal stage (`#030408`) with atmospheric caustic backdrop, subtle film grain, and vignette.
-- **Custom GLSL Optical Shaders**:
-  - **Luminous Core (光核)**: 3D procedural value-noise vertex morphing + Fresnel iridescent caustics.
-  - **Refractive Dispersive Glass Shell (玻璃折射与色散)**: Wavelength-split RGB refraction (`IOR 1.46 / 1.52 / 1.58`) and thin-film spectral iridescence across a sculpted glass torus-knot and outer lens.
-  - **Spatial Depth**: 3 orbiting precision glass rings, 18 floating faceted crystal shards, and 1,900+ multi-depth optical bokeh particles.
-- **Floating Frosted Glass Cards**: `backdrop-filter` frosted panels with 1px prismatic borders, 3D tilt, and live cursor-tracking specular highlights.
+## 设计与技术要点
 
-## Interactions
-- **Slow Damped Mouse / Touch Follow**: Continuous frame-rate-independent exponential damping steers camera parallax, optical shell tilt, prism depth separation, and glass card specular sheen on both desktop mouse and mobile single-finger touch.
-- **Continuous Scroll-Driven Motion**: Smooth spline-interpolated 4-chapter camera and shader choreography (`01 OPTICAL CORE` → `02 DISPERSION` → `03 SPATIAL DEPTH` → `04 STILLNESS`) with zero abrupt jumps.
-- **Zero External Dependencies**: Pure static HTML/CSS/JS + vendored Three.js (`vendor/`), no external CDNs or web fonts, `prefers-reduced-motion` aware, with a graceful CSS optical fallback if WebGL is unavailable.
+- **物理光学材质**：基于离线内置的 Three.js（r172）与程序化影棚柔光箱环境贴图（`PMREMGenerator`），构建同轴非球面高透晶体镜片、烟熏光学环与拉丝钛金倒角结构，启用真实折射（`transmission`）、色散（`dispersion`）与掠射角薄膜干涉（`iridescence`）。
+- **远景焦散光场**：自定义 GLSL 着色器在镜组后方生成缓动暖香槟与冷银焦散丝带及微弱校准线，透过前组凸镜时呈现真实的物理放大与弯曲折射。
+- **细腻交互**：帧率无关的指数阻尼视差跟随（支持桌面端鼠标与移动端单指滑动）、四章连续滚动驱动运镜与同轴镜组纵深展开、暗玻璃卡片边缘高光与光标扫掠。
+- **零外部依赖**：纯静态 HTML / CSS / JS 与本地离线 `vendor/` 库文件，无外部 CDN 或第三方字体请求，支持系统「减少动态效果」设置及无 WebGL 时的 CSS 降级。
+
+## 目录结构
+
+- `index.html` — 页面结构与四章极简中文排版
+- `css/style.css` — 深色暗调视觉系统、暗玻璃卡片、暗角与极细胶片颗粒
+- `js/optical-scene.js` — Three.js 影棚环境贴图、物理光学镜组与焦散光场
+- `js/app.js` — 阻尼视差、滚动编排、静谧模式切换与微交互
+- `vendor/` — 离线 Three.js 模块文件
