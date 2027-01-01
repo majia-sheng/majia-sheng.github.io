@@ -2,14 +2,14 @@ import * as THREE from "three";
 
 /**
  * 构建工作室柔光箱环境贴图（PMREM）
- * 让物理光学玻璃与拉丝钛金倒角拥有真实影棚级高光反射条纹
+ * 保留大面积深邃暗部负空间，仅在关键方位布置柔光条，打造莱卡镜头级的锋利高光反射
  */
 function buildStudioEnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x040406);
+  envScene.background = new THREE.Color(0x030305);
 
   const addPanel = (w, h, color, intensity, pos, lookAt = [0, 0, 0]) => {
     const geo = new THREE.PlaneGeometry(w, h);
@@ -23,20 +23,18 @@ function buildStudioEnvironment(renderer) {
     envScene.add(mesh);
   };
 
-  // 顶部主柔光箱（暖香槟象牙白）
-  addPanel(14, 5.5, 0xfff3e2, 2.8, [0, 8.5, 2.5]);
-  // 顶部细长锐利高光条（勾勒镜片边缘）
-  addPanel(16, 0.7, 0xffffff, 5.2, [0, 9.2, -1.5]);
+  // 顶部窄幅暖象牙主柔光条
+  addPanel(12, 2.2, 0xfff3e0, 2.6, [0, 9.0, 2.2]);
+  // 顶部极细锐利高光刃（勾勒玻璃倒角）
+  addPanel(15, 0.45, 0xffffff, 5.4, [0, 9.6, -1.8]);
   // 左侧冷银轮廓柔光条
-  addPanel(2.6, 12, 0xc4daf2, 2.6, [-9.5, 1.2, 2.8]);
-  // 右下暖香槟反光板
-  addPanel(6.5, 3.2, 0xe8caa5, 1.9, [8.5, -3.5, 4.2]);
-  // 后方低亮度深银背光带
-  addPanel(18, 2.0, 0x8ea4bd, 1.2, [0, 2.0, -10.0]);
-  // 底部极暗吸收面，保持暗部深邃对比
-  addPanel(24, 24, 0x050508, 1.0, [0, -9.0, 0]);
+  addPanel(1.6, 11, 0xbcd4ec, 2.4, [-10.0, 1.4, 2.4]);
+  // 右下暖香槟微弱反光板
+  addPanel(5.2, 1.8, 0xe6c8a2, 1.55, [8.8, -4.0, 4.0]);
+  // 底部极暗吸收面
+  addPanel(24, 24, 0x030305, 1.0, [0, -9.5, 0]);
 
-  const rt = pmrem.fromScene(envScene, 0.035);
+  const rt = pmrem.fromScene(envScene, 0.032);
   pmrem.dispose();
   envScene.traverse((obj) => {
     if (obj.geometry) obj.geometry.dispose();
@@ -46,7 +44,7 @@ function buildStudioEnvironment(renderer) {
 }
 
 /**
- * 精密双凸非球面光学镜片几何（LatheGeometry 绕 Y 轴生成，再旋转对齐 Z 轴）
+ * 精密双凸非球面光学镜片几何
  */
 function createMeniscusLensGeometry(radius, centerThickness, edgeThickness, curveOffset, radialSegments = 96) {
   const pts = [];
@@ -54,21 +52,17 @@ function createMeniscusLensGeometry(radius, centerThickness, edgeThickness, curv
   const halfCenter = centerThickness * 0.5;
   const halfEdge = edgeThickness * 0.5;
 
-  // 前表面：从中心 (r=0) 到外缘 (r=radius)
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const r = t * radius;
-    // 光学非球面平滑曲线
     const sag = Math.pow(t, 2) * (halfCenter - halfEdge) * 0.86 + Math.pow(t, 4) * (halfCenter - halfEdge) * 0.14;
     const y = halfCenter - sag + curveOffset * (1 - t * t);
     pts.push(new THREE.Vector2(r, y));
   }
 
-  // 精密微小倒角边缘
   pts.push(new THREE.Vector2(radius, halfEdge * 0.88));
   pts.push(new THREE.Vector2(radius, -halfEdge * 0.88));
 
-  // 后表面：从外缘回到中心
   for (let i = steps; i >= 0; i--) {
     const t = i / steps;
     const r = t * radius;
@@ -84,7 +78,7 @@ function createMeniscusLensGeometry(radius, centerThickness, edgeThickness, curv
 }
 
 /**
- * 倒角精密环（用于拉丝钛金镜框与烟熏晶体光环）
+ * 倒角精密环（拉丝钛金镜框与烟熏晶体光环）
  */
 function createBeveledRingGeometry(innerR, outerR, depth, bevel, radialSegments = 96) {
   const hd = depth * 0.5;
@@ -107,7 +101,7 @@ function createBeveledRingGeometry(innerR, outerR, depth, bevel, radialSegments 
 }
 
 /**
- * 远景建筑级焦散光场平面（置于玻璃镜组之后，供物理折射与色散实时扭曲成像）
+ * 深邃暗调焦散光场（去掉厚重网格，仅留丝绸般克制的暖香槟与冷银焦散光束 + 极细光学圆弧）
  */
 function createLightFieldBackdrop() {
   const uniforms = {
@@ -134,61 +128,52 @@ function createLightFieldBackdrop() {
     uniform float uStill;
 
     void main() {
-      vec2 p = (vUv - 0.5) * vec2(2.6, 1.65);
-      float t = uTime * mix(0.22, 0.03, uStill);
+      vec2 p = (vUv - 0.5) * vec2(2.8, 1.8);
+      float t = uTime * mix(0.2, 0.025, uStill);
 
-      // 随光标与滚动缓慢漂移的光带坐标系
-      vec2 q = p - uPointer * 0.14;
-      float angle = -0.34 + uScroll * 0.52;
+      vec2 q = p - uPointer * 0.12;
+      float angle = -0.38 + uScroll * 0.56;
       mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
       vec2 rq = rot * q;
 
-      // 主暖香槟焦散丝带
-      float wave1 = sin(rq.x * 2.1 + t * 0.85) * 0.18 + cos(rq.x * 0.9 - t * 0.45) * 0.12;
-      float d1 = abs(rq.y - wave1 + 0.06);
-      float ribbonWarm = exp(-d1 * 6.2) * 0.52 + exp(-d1 * 22.0) * 0.48;
+      // 丝绸主暖香槟焦散带（高对比、收窄光芯，周围保持深邃近黑）
+      float wave1 = sin(rq.x * 1.9 + t * 0.8) * 0.17 + cos(rq.x * 0.85 - t * 0.4) * 0.11;
+      float d1 = abs(rq.y - wave1 + 0.08);
+      float ribbonWarm = exp(-d1 * 11.5) * 0.34 + exp(-d1 * 38.0) * 0.46;
 
-      // 次冷银光学丝带
-      float wave2 = cos(rq.x * 1.65 - t * 0.65 + 1.1) * 0.22;
-      float d2 = abs(rq.y - wave2 - 0.28);
-      float ribbonCool = exp(-d2 * 5.4) * 0.36 + exp(-d2 * 18.0) * 0.26;
+      // 次冷银光学折射丝带
+      float wave2 = cos(rq.x * 1.55 - t * 0.62 + 1.2) * 0.21;
+      float d2 = abs(rq.y - wave2 - 0.34);
+      float ribbonCool = exp(-d2 * 9.5) * 0.24 + exp(-d2 * 30.0) * 0.26;
 
-      // 第三道极细暖象牙光丝（透过厚镜片时呈现极清晰折射位移）
-      float wave3 = sin(rq.x * 2.8 - t * 0.52 + 2.4) * 0.1;
-      float d3 = abs(rq.y - wave3 + 0.32);
-      float hairlineBeam = exp(-d3 * 36.0) * 0.42;
+      // 极细暖象牙锐利光丝（透过凸镜时展现精准弯曲与微弱色散）
+      float wave3 = sin(rq.x * 2.5 - t * 0.48 + 2.1) * 0.09;
+      float d3 = abs(rq.y - wave3 + 0.26);
+      float hairlineBeam = exp(-d3 * 58.0) * 0.38;
 
-      // 建筑级极微弱校准细线（被凸透镜物理放大弯曲）
-      vec2 gridUv = p * 5.5;
-      float gx = smoothstep(0.986, 1.0, abs(cos(gridUv.x * 3.14159)));
-      float gy = smoothstep(0.986, 1.0, abs(cos(gridUv.y * 3.14159)));
-      float radialFade = exp(-dot(p, p) * 0.58);
-      float archLines = max(gx, gy) * 0.065 * radialFade;
-
-      // 同心光学细圆环
+      // 仅保留一道极微弱的同心光学细弧，绝不喧宾夺主
       float r = length(p);
-      float circleLine = exp(-abs(r - 0.72) * 140.0) * 0.14 + exp(-abs(r - 1.18) * 120.0) * 0.08;
+      float radialFade = exp(-dot(p, p) * 0.68);
+      float subtleArc = exp(-abs(r - 0.92) * 190.0) * 0.075 * radialFade;
 
-      // 颜色混合（克制深黑基底 + 暖香槟与冷银）
-      vec3 baseCol = vec3(0.018, 0.019, 0.026);
-      vec3 warmCol = vec3(0.91, 0.80, 0.66);
-      vec3 coolCol = vec3(0.68, 0.78, 0.89);
-      vec3 ivoryCol = vec3(0.95, 0.92, 0.87);
+      vec3 baseCol = vec3(0.014, 0.015, 0.021);
+      vec3 warmCol = vec3(0.92, 0.80, 0.64);
+      vec3 coolCol = vec3(0.66, 0.77, 0.90);
+      vec3 ivoryCol = vec3(0.96, 0.93, 0.88);
 
-      // 随滚动在第四章归于静谧
-      float stillnessAtten = mix(1.0, 0.62, smoothstep(0.76, 1.0, uScroll));
+      float stillnessAtten = mix(1.0, 0.58, smoothstep(0.76, 1.0, uScroll));
 
       vec3 col = baseCol;
-      col += warmCol * ribbonWarm * 0.72 * radialFade * stillnessAtten;
-      col += coolCol * ribbonCool * 0.56 * radialFade * stillnessAtten;
-      col += ivoryCol * hairlineBeam * 0.62 * radialFade * stillnessAtten;
-      col += ivoryCol * (archLines + circleLine * radialFade);
+      col += warmCol * ribbonWarm * 0.68 * radialFade * stillnessAtten;
+      col += coolCol * ribbonCool * 0.52 * radialFade * stillnessAtten;
+      col += ivoryCol * hairlineBeam * 0.58 * radialFade * stillnessAtten;
+      col += ivoryCol * subtleArc;
 
       gl_FragColor = vec4(col, 1.0);
     }
   `;
 
-  const geo = new THREE.PlaneGeometry(13.5, 8.6);
+  const geo = new THREE.PlaneGeometry(15.0, 9.6);
   const mat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader,
@@ -196,22 +181,15 @@ function createLightFieldBackdrop() {
     depthWrite: true
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(0, 0, -3.4);
+  mesh.position.set(0, 0, -3.6);
   return { mesh, uniforms };
 }
 
 /**
- * 克制的焦心微光（非夸张白球，而是如精密光学仪器中心的一点暖象牙焦点）
+ * 极克制的光学焦心（平滑高斯光晕，避免平面实心圆点感）
  */
 function createFocalFilament() {
   const group = new THREE.Group();
-
-  const coreGeo = new THREE.SphereGeometry(0.075, 32, 32);
-  const coreMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0xf6ead8)
-  });
-  const core = new THREE.Mesh(coreGeo, coreMat);
-  group.add(core);
 
   const haloUniforms = {
     uTime: { value: 0 },
@@ -236,39 +214,42 @@ function createFocalFilament() {
       uniform float uTime;
       uniform float uStill;
       void main() {
-        float d = length(vUv - 0.5) * 2.0;
-        float pulse = 0.94 + 0.06 * sin(uTime * mix(1.1, 0.15, uStill));
-        float inner = exp(-d * 5.2) * 0.42;
-        float outer = exp(-d * 2.1) * 0.14;
-        float alpha = (inner + outer) * smoothstep(1.0, 0.18, d) * pulse;
-        vec3 col = mix(vec3(0.76, 0.84, 0.93), vec3(0.95, 0.86, 0.74), exp(-d * 2.4));
+        vec2 uv = (vUv - 0.5) * 2.0;
+        float d = length(uv);
+        float pulse = 0.92 + 0.08 * sin(uTime * mix(1.05, 0.14, uStill));
+
+        // 极小晶莹焦心 + 细腻径向光晕 + 微弱光学十字星芒
+        float pinpoint = exp(-d * d * 190.0) * 0.85;
+        float innerGlow = exp(-d * 6.5) * 0.34;
+        float outerGlow = exp(-d * 2.6) * 0.12;
+        float crossFlare = (exp(-abs(uv.y) * 52.0) * exp(-abs(uv.x) * 4.5) + exp(-abs(uv.x) * 52.0) * exp(-abs(uv.y) * 4.5)) * 0.14;
+
+        float alpha = (pinpoint + innerGlow + outerGlow + crossFlare) * smoothstep(1.0, 0.15, d) * pulse;
+        vec3 col = mix(vec3(0.75, 0.84, 0.94), vec3(0.96, 0.88, 0.76), exp(-d * 2.8));
         gl_FragColor = vec4(col, alpha);
       }
     `
   });
 
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), haloMat);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), haloMat);
   group.add(halo);
 
   return { group, halo, haloUniforms };
 }
 
 /**
- * 极克制的画廊微尘（仅 110 颗，低透明度、多层 Z 景深）
+ * 极克制的画廊微尘（100 颗，低透明度、多层 Z 景深）
  */
-function createGalleryDust(count = 110) {
+function createGalleryDust(count = 100) {
   const positions = new Float32Array(count * 3);
   const scales = new Float32Array(count);
   const phases = new Float32Array(count);
 
   for (let i = 0; i < count; i++) {
-    const spreadX = (Math.random() - 0.5) * 9.5;
-    const spreadY = (Math.random() - 0.5) * 6.2;
-    const spreadZ = -2.6 + Math.random() * 4.8;
-    positions[i * 3] = spreadX;
-    positions[i * 3 + 1] = spreadY;
-    positions[i * 3 + 2] = spreadZ;
-    scales[i] = 0.5 + Math.random() * 1.15;
+    positions[i * 3] = (Math.random() - 0.5) * 10.5;
+    positions[i * 3 + 1] = (Math.random() - 0.5) * 6.8;
+    positions[i * 3 + 2] = -2.8 + Math.random() * 5.0;
+    scales[i] = 0.45 + Math.random() * 1.05;
     phases[i] = Math.random() * Math.PI * 2;
   }
 
@@ -298,14 +279,14 @@ function createGalleryDust(count = 110) {
 
       void main() {
         vec3 pos = position;
-        float t = uTime * mix(0.18, 0.02, uStill);
+        float t = uTime * mix(0.16, 0.02, uStill);
         pos.y += sin(t + aPhase) * 0.08;
         pos.x += cos(t * 0.7 + aPhase * 1.3) * 0.06;
 
         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = aScale * uPixelRatio * (11.5 / max(1.6, -mvPosition.z));
-        vAlpha = 0.14 + 0.14 * sin(t * 1.4 + aPhase);
+        gl_PointSize = aScale * uPixelRatio * (10.5 / max(1.8, -mvPosition.z));
+        vAlpha = 0.12 + 0.13 * sin(t * 1.3 + aPhase);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -315,14 +296,12 @@ function createGalleryDust(count = 110) {
         float d = length(gl_PointCoord - 0.5) * 2.0;
         if (d > 1.0) discard;
         float soft = pow(1.0 - d, 2.2);
-        vec3 col = vec3(0.92, 0.89, 0.84);
-        gl_FragColor = vec4(col, soft * vAlpha);
+        gl_FragColor = vec4(vec3(0.92, 0.89, 0.84), soft * vAlpha);
       }
     `
   });
 
-  const points = new THREE.Points(geo, mat);
-  return { points, uniforms };
+  return { points: new THREE.Points(geo, mat), uniforms };
 }
 
 export function initOpticalScene(canvas) {
@@ -344,151 +323,147 @@ export function initOpticalScene(canvas) {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.04;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050507);
 
-  const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 40);
-  camera.position.set(0, 0.08, 6.2);
+  const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 45);
+  camera.position.set(0, 0.08, isMobile ? 9.8 : 7.5);
 
-  // 影棚柔光箱环境贴图
   const envRT = buildStudioEnvironment(renderer);
   scene.environment = envRT.texture;
 
-  // 远景焦散光场（置于镜组后方，供物理折射成像）
   const backdrop = createLightFieldBackdrop();
   scene.add(backdrop.mesh);
 
-  // 克制的光源系统（随光标缓慢滑动，在镜片与倒角金属上形成流动高光）
-  const keyLight = new THREE.DirectionalLight(0xf6e6d0, 2.2);
-  keyLight.position.set(3.2, 4.2, 4.8);
+  const keyLight = new THREE.DirectionalLight(0xf6e6d0, 2.25);
+  keyLight.position.set(3.4, 4.4, 5.0);
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0xb5cde6, 1.65);
-  rimLight.position.set(-4.5, 1.8, 2.6);
+  const rimLight = new THREE.DirectionalLight(0xb5cde6, 1.7);
+  rimLight.position.set(-4.6, 1.8, 2.8);
   scene.add(rimLight);
 
-  const accentPoint = new THREE.PointLight(0xead4b8, 2.4, 14, 1.8);
-  accentPoint.position.set(1.8, -1.4, 3.2);
+  const accentPoint = new THREE.PointLight(0xead4b8, 2.2, 14, 1.8);
+  accentPoint.position.set(1.8, -1.4, 3.4);
   scene.add(accentPoint);
 
   // 同轴精密光学镜组
   const assembly = new THREE.Group();
   scene.add(assembly);
 
-  // 1. 前组非球面高透晶体主镜（物理折射 + 色散 + 薄膜干涉）
-  const frontLensGeo = createMeniscusLensGeometry(1.18, 0.56, 0.11, 0.16, 96);
+  // 1. 前组非球面高透晶体主镜
+  const frontLensGeo = createMeniscusLensGeometry(1.16, 0.56, 0.11, 0.17, 96);
   const frontLensMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(0xffffff),
     transmission: 0.98,
     opacity: 1,
     transparent: true,
-    roughness: 0.024,
+    roughness: 0.022,
     metalness: 0,
-    ior: 1.52,
-    thickness: 2.35,
-    dispersion: 0.58,
+    ior: 1.53,
+    thickness: 2.4,
+    dispersion: 0.62,
     specularIntensity: 1.0,
     specularColor: new THREE.Color(0xfff6eb),
     clearcoat: 1.0,
     clearcoatRoughness: 0.02,
-    iridescence: 0.44,
+    iridescence: 0.48,
     iridescenceIOR: 1.33,
     iridescenceThicknessRange: [140, 360],
-    attenuationColor: new THREE.Color(0xf1e8dc),
-    attenuationDistance: 7.5,
-    envMapIntensity: 1.65
+    attenuationColor: new THREE.Color(0xf0e6d9),
+    attenuationDistance: 7.2,
+    envMapIntensity: 1.7
   });
   const frontLens = new THREE.Mesh(frontLensGeo, frontLensMat);
   assembly.add(frontLens);
 
   // 2. 拉丝钛金精密倒角主镜框
-  const primaryBezelGeo = createBeveledRingGeometry(1.185, 1.255, 0.14, 0.022, 96);
+  const primaryBezelGeo = createBeveledRingGeometry(1.165, 1.235, 0.14, 0.022, 96);
   const titaniumMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x1f2128),
-    metalness: 0.94,
-    roughness: 0.21,
-    envMapIntensity: 1.85
+    color: new THREE.Color(0x1d1f26),
+    metalness: 0.95,
+    roughness: 0.2,
+    envMapIntensity: 1.9
   });
   const primaryBezel = new THREE.Mesh(primaryBezelGeo, titaniumMat);
   assembly.add(primaryBezel);
 
-  // 3. 烟熏光学晶体外环（同轴第二层）
-  const outerRingGeo = createBeveledRingGeometry(1.36, 1.72, 0.18, 0.045, 96);
+  // 3. 烟熏光学晶体外环
+  const outerRingGeo = createBeveledRingGeometry(1.34, 1.68, 0.18, 0.045, 96);
   const smokedGlassMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(0xf6f8fb),
+    color: new THREE.Color(0xf5f7fb),
     transmission: 0.94,
     transparent: true,
-    roughness: 0.048,
+    roughness: 0.045,
     metalness: 0,
     ior: 1.58,
     thickness: 1.55,
-    dispersion: 0.42,
+    dispersion: 0.45,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    iridescence: 0.36,
+    clearcoatRoughness: 0.035,
+    iridescence: 0.38,
     iridescenceIOR: 1.3,
     iridescenceThicknessRange: [160, 340],
-    attenuationColor: new THREE.Color(0xc2d1e0),
-    attenuationDistance: 4.2,
-    envMapIntensity: 1.4
+    attenuationColor: new THREE.Color(0xbecde0),
+    attenuationDistance: 4.0,
+    envMapIntensity: 1.45
   });
   const outerRing = new THREE.Mesh(outerRingGeo, smokedGlassMat);
   outerRing.position.z = -0.36;
   assembly.add(outerRing);
 
   // 4. 极细香槟金属校准环
-  const indexRingGeo = createBeveledRingGeometry(1.755, 1.78, 0.035, 0.008, 112);
+  const indexRingGeo = createBeveledRingGeometry(1.715, 1.74, 0.034, 0.008, 112);
   const champagneMetalMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0xb29a7c),
+    color: new THREE.Color(0xb89f80),
     metalness: 0.96,
-    roughness: 0.18,
-    envMapIntensity: 1.75
+    roughness: 0.17,
+    envMapIntensity: 1.8
   });
   const indexRing = new THREE.Mesh(indexRingGeo, champagneMetalMat);
   indexRing.position.z = -0.36;
   assembly.add(indexRing);
 
-  // 5. 后组副光学镜片（在第三章景深展开时清晰显现纵深层次）
-  const rearLensGeo = createMeniscusLensGeometry(0.84, 0.34, 0.08, -0.08, 84);
+  // 5. 后组副光学镜片
+  const rearLensGeo = createMeniscusLensGeometry(0.82, 0.34, 0.08, -0.08, 84);
   const rearLensMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(0xffffff),
     transmission: 0.96,
     transparent: true,
-    roughness: 0.032,
+    roughness: 0.03,
     metalness: 0,
     ior: 1.49,
     thickness: 1.4,
-    dispersion: 0.38,
+    dispersion: 0.4,
     clearcoat: 0.9,
     clearcoatRoughness: 0.03,
-    iridescence: 0.3,
+    iridescence: 0.32,
     iridescenceIOR: 1.32,
     iridescenceThicknessRange: [120, 320],
     attenuationColor: new THREE.Color(0xe6d9c8),
     attenuationDistance: 6.0,
-    envMapIntensity: 1.45
+    envMapIntensity: 1.5
   });
   const rearLens = new THREE.Mesh(rearLensGeo, rearLensMat);
   rearLens.position.z = -0.78;
   assembly.add(rearLens);
 
-  const rearBezelGeo = createBeveledRingGeometry(0.845, 0.89, 0.09, 0.015, 84);
+  const rearBezelGeo = createBeveledRingGeometry(0.825, 0.87, 0.09, 0.015, 84);
   const rearBezel = new THREE.Mesh(rearBezelGeo, titaniumMat);
   rearBezel.position.z = -0.78;
   assembly.add(rearBezel);
 
-  // 6. 镜组中心克制暖象牙光核
+  // 6. 镜组中心晶莹焦心
   const filament = createFocalFilament();
   filament.group.position.z = -0.42;
   assembly.add(filament.group);
 
   // 7. 极克制画廊微尘
-  const dust = createGalleryDust(isMobile ? 75 : 110);
+  const dust = createGalleryDust(isMobile ? 68 : 100);
   scene.add(dust.points);
 
-  // 状态量（帧率无关阻尼）
   const state = {
     targetPointerX: 0,
     targetPointerY: 0,
@@ -516,7 +491,6 @@ export function initOpticalScene(canvas) {
     const dt = Math.min((now - lastNow) * 0.001, 0.05);
     lastNow = now;
 
-    // 帧率无关指数阻尼
     const ptrDamp = 1 - Math.exp(-2.8 * dt);
     const scrDamp = 1 - Math.exp(-4.4 * dt);
     const stillDamp = 1 - Math.exp(-3.2 * dt);
@@ -533,90 +507,85 @@ export function initOpticalScene(canvas) {
     const px = state.pointerX * motionScale;
     const py = state.pointerY * motionScale;
 
-    // 四章连续运镜编排（无突兀跳变）
-    // 第一章 (0.00): 居中略偏上的经典光学构图
-    // 第二章 (0.35): 推近并微侧，展现玻璃边缘折射、色散与拉丝高光，同时镜组微向左移让出右侧卡片
-    // 第三章 (0.68): 侧四分之三建筑视角，镜组沿 Z 轴层叠展开，略偏右让出左侧规格面板
-    // 第四章 (1.00): 镜组归拢同轴，镜头徐缓拉远回归居中静谧
     const wMedium = smoothstep(0.14, 0.42, s) * (1 - smoothstep(0.50, 0.72, s));
     const wDepth = smoothstep(0.46, 0.72, s) * (1 - smoothstep(0.80, 0.98, s));
     const wStill = smoothstep(0.76, 1.0, s);
 
-    const desktopShift = window.innerWidth > 980 ? 1 : 0.18;
+    const isNarrow = window.innerWidth <= 980;
+    const desktopShift = isNarrow ? 0.14 : 1;
+
+    // 留出充裕的建筑感负空间：首屏与各章节均不裁切镜片外环
+    const baseZ = isNarrow ? 10.6 : 7.6;
 
     const baseCamX =
       0.0 +
-      wMedium * (0.65 * desktopShift) +
-      wDepth * (-1.35 * desktopShift) +
+      wMedium * (0.52 * desktopShift) +
+      wDepth * (-1.38 * desktopShift) +
       wStill * 0.0;
 
     const baseCamY =
-      0.1 +
-      wMedium * (-0.18) +
-      wDepth * (0.28) +
-      wStill * (0.22);
+      (isNarrow ? -0.35 : -0.14) +
+      wMedium * (-0.12) +
+      wDepth * (0.26) +
+      wStill * (0.24);
 
     const baseCamZ =
-      (isMobile ? 7.3 : 6.1) +
-      wMedium * (-1.05) +
+      baseZ +
+      wMedium * (-0.85) +
       wDepth * (0.35) +
       wStill * (0.45);
 
     camera.position.set(
-      baseCamX + px * 0.58,
-      baseCamY - py * 0.36,
+      baseCamX + px * 0.56,
+      baseCamY - py * 0.34,
       baseCamZ
     );
 
     const lookX =
-      wMedium * (0.38 * desktopShift) +
-      wDepth * (-0.52 * desktopShift);
-    const lookY = wStill * (-0.14);
+      wMedium * (0.24 * desktopShift) +
+      wDepth * (-0.48 * desktopShift);
+    const lookY = (isNarrow ? -0.22 : -0.06) + wStill * (-0.16);
     camera.lookAt(lookX, lookY, -0.25);
 
-    // 镜组缓慢呼吸与视差倾角
-    const breathY = Math.sin(state.elapsed * 0.55) * 0.045 * motionScale;
-    const breathRot = Math.cos(state.elapsed * 0.38) * 0.025 * motionScale;
+    const breathY = Math.sin(state.elapsed * 0.52) * 0.045 * motionScale;
+    const breathRot = Math.cos(state.elapsed * 0.36) * 0.025 * motionScale;
 
     assembly.position.set(
-      wMedium * (-0.28 * desktopShift) + wDepth * (0.38 * desktopShift),
-      breathY + (wStill * 0.22),
+      wMedium * (-0.18 * desktopShift) + wDepth * (0.42 * desktopShift),
+      breathY + (isNarrow ? 0.32 : 0.14) + (wStill * 0.2),
       0
     );
 
     assembly.rotation.y =
-      lerp(0.14, -0.34, wMedium) +
-      wDepth * 0.76 +
+      lerp(0.18, -0.36, wMedium) +
+      wDepth * 0.78 +
       px * 0.24 +
       breathRot;
     assembly.rotation.x =
-      lerp(-0.08, 0.14, wMedium) +
-      wDepth * 0.06 +
+      lerp(-0.1, 0.14, wMedium) +
+      wDepth * 0.08 +
       py * 0.18;
     assembly.rotation.z =
       Math.sin(state.elapsed * 0.22) * 0.03 * motionScale - s * 0.18;
 
-    // 同轴镜组沿 Z 轴景深展开（第三章最显著，第四章归拢）
-    const explode = wDepth * 0.92 + wMedium * 0.22;
-    frontLens.position.z = 0.06 + explode * 0.62;
-    primaryBezel.position.z = 0.06 + explode * 0.62;
+    const explode = wDepth * 0.96 + wMedium * 0.22;
+    frontLens.position.z = 0.06 + explode * 0.65;
+    primaryBezel.position.z = 0.06 + explode * 0.65;
 
     outerRing.position.z = -0.34 - explode * 0.05;
-    indexRing.position.z = -0.34 + explode * 0.26;
+    indexRing.position.z = -0.34 + explode * 0.28;
     outerRing.rotation.z = state.elapsed * 0.05 * motionScale + s * 0.8;
 
-    rearLens.position.z = -0.74 - explode * 0.68;
-    rearBezel.position.z = -0.74 - explode * 0.68;
+    rearLens.position.z = -0.74 - explode * 0.72;
+    rearBezel.position.z = -0.74 - explode * 0.72;
 
     filament.group.position.z = -0.36 - explode * 0.14;
     filament.halo.lookAt(camera.position);
 
-    // 灯光随光标缓慢滑移，产生真实镜面扫光
-    keyLight.position.set(3.2 + px * 2.2, 4.2 - py * 1.6, 4.8);
-    rimLight.position.set(-4.5 - px * 1.8, 1.8 + py * 1.4, 2.6);
-    accentPoint.position.set(1.8 + px * 1.6, -1.4 - py * 1.2, 3.2);
+    keyLight.position.set(3.4 + px * 2.2, 4.4 - py * 1.6, 5.0);
+    rimLight.position.set(-4.6 - px * 1.8, 1.8 + py * 1.4, 2.8);
+    accentPoint.position.set(1.8 + px * 1.6, -1.4 - py * 1.2, 3.4);
 
-    // 背景焦散光场同步更新
     backdrop.mesh.position.x = lookX * 0.35 - px * 0.18;
     backdrop.mesh.position.y = lookY * 0.35 + py * 0.12;
     backdrop.uniforms.uTime.value = state.elapsed;
@@ -624,7 +593,6 @@ export function initOpticalScene(canvas) {
     backdrop.uniforms.uPointer.value.set(px, py);
     backdrop.uniforms.uStill.value = state.stillBlend;
 
-    // 光核与微尘同步
     filament.haloUniforms.uTime.value = state.elapsed;
     filament.haloUniforms.uStill.value = state.stillBlend;
     dust.uniforms.uTime.value = state.elapsed;

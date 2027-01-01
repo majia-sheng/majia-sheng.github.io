@@ -302,9 +302,9 @@ body.no-webgl #optical-canvas {
 }
 
 .chapter-hero {
-  min-height: 108vh;
+  min-height: 100vh;
   justify-content: flex-end;
-  padding-bottom: clamp(54px, 8vh, 88px);
+  padding-bottom: clamp(52px, 7.5vh, 84px);
 }
 
 .hero-inner {
@@ -421,6 +421,7 @@ body.no-webgl #optical-canvas {
 .medium-intro {
   grid-column: 1;
   padding-top: 24px;
+  text-shadow: 0 8px 28px rgba(4, 4, 7, 0.85);
 }
 
 .section-title {
