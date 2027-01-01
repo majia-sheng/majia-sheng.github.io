@@ -108,10 +108,16 @@ const CORE_FRAGMENT = /* glsl */ `
     vec3 baseCol = mix(violet * 0.65, iceCyan, smoothstep(0.18, 0.82, vEnergy));
     baseCol = mix(baseCol, amber, smoothstep(0.55, 0.95, band) * (0.42 + 0.35 * uScroll));
 
-    vec3 col = mix(white * 1.15, baseCol, pow(1.0 - ndv, 0.58));
-    col += mix(iceCyan, amber, fresnel) * fresnel * 1.35;
+    vec3 deepIndigo = vec3(0.06, 0.12, 0.30);
+    float veins = pow(band, 2.2);
+    float hotspot = pow(ndv, 5.2);
 
-    float alpha = 0.86 + fresnel * 0.14;
+    vec3 col = mix(deepIndigo, baseCol * 0.82, smoothstep(0.15, 0.88, vEnergy));
+    col += mix(iceCyan, amber, 0.45 + 0.35 * uScroll) * veins * 0.55;
+    col += white * hotspot * 0.85;
+    col += mix(iceCyan, violet, 0.5) * fresnel * 0.92;
+
+    float alpha = clamp(0.28 + pow(ndv, 1.3) * 0.58 + fresnel * 0.35, 0.0, 0.92);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -411,7 +417,7 @@ export function createOpticalScene(canvas) {
     uPointer: { value: new THREE.Vector2(0, 0) },
   };
   const coreMesh = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.92, isMobile ? 4 : 5),
+    new THREE.IcosahedronGeometry(0.68, isMobile ? 4 : 5),
     new THREE.ShaderMaterial({
       uniforms: coreUniforms,
       vertexShader: CORE_VERTEX,
@@ -431,7 +437,7 @@ export function createOpticalScene(canvas) {
       opacity: 0.78,
     })
   );
-  haloSprite.scale.set(5.4, 5.4, 1);
+  haloSprite.scale.set(4.6, 4.6, 1);
   sculptureGroup.add(haloSprite);
 
   // 3. Sculptural Dispersive Glass Torus-Knot + Outer Refractive Crystal Shell
@@ -598,128 +604,3 @@ export function createOpticalScene(canvas) {
   const particleUniforms = {
     uTime: { value: 0 },
     uPixelRatio: { value: renderer.getPixelRatio() },
-    uScroll: { value: 0 },
-  };
-  const particles = new THREE.Points(
-    particleGeo,
-    new THREE.ShaderMaterial({
-      uniforms: particleUniforms,
-      vertexShader: PARTICLE_VERTEX,
-      fragmentShader: PARTICLE_FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-  );
-  scene.add(particles);
-
-  const camXKeys = isMobile ? [0.0, -0.35, 0.4, 0.0] : [0.0, -1.65, 1.85, 0.0];
-  const camYKeys = isMobile ? [0.4, 0.65, 0.25, 0.85] : [0.15, 0.55, -0.35, 1.05];
-  const camZKeys = isMobile ? [8.4, 6.8, 9.2, 7.6] : [7.2, 5.4, 8.6, 6.8];
-
-  const sculpXKeys = isMobile ? [0.0, 0.0, 0.0, 0.0] : [0.0, 1.35, -1.45, 0.0];
-  const sculpYKeys = isMobile ? [0.45, 0.8, 0.55, 0.7] : [0.25, 0.1, 0.15, 0.2];
-  const sculpScaleKeys = isMobile ? [0.84, 0.92, 0.78, 0.88] : [1.0, 1.08, 0.92, 1.02];
-
-  function resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const mobileNow = w <= 768;
-    camera.fov = mobileNow ? 48 : 40;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    const dpr = Math.min(window.devicePixelRatio || 1, mobileNow ? 1.5 : 2);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(w, h, false);
-    particleUniforms.uPixelRatio.value = dpr;
-  }
-
-  function render({ time, scroll, pointerX, pointerY, calm }) {
-    const motionScale = calm ? 0.32 : 1.0;
-    const t = time * motionScale;
-
-    backdropUniforms.uTime.value = t;
-    backdropUniforms.uScroll.value = scroll;
-    backdropUniforms.uPointer.value.set(pointerX, pointerY);
-
-    coreUniforms.uTime.value = t;
-    coreUniforms.uScroll.value = scroll;
-    coreUniforms.uPointer.value.set(pointerX, pointerY);
-
-    const dispLevel = 1.05 + Math.sin(scroll * Math.PI) * 0.75 + (Math.abs(pointerX) + Math.abs(pointerY)) * 0.2;
-    knotUniforms.uTime.value = t;
-    knotUniforms.uScroll.value = scroll;
-    knotUniforms.uDispersion.value = dispLevel;
-    knotUniforms.uPointer.value.set(pointerX, pointerY);
-
-    shellUniforms.uTime.value = t;
-    shellUniforms.uScroll.value = scroll;
-    shellUniforms.uDispersion.value = dispLevel * 0.88;
-    shellUniforms.uPointer.value.set(pointerX, pointerY);
-
-    shardUniforms.uTime.value = t;
-    shardUniforms.uScroll.value = scroll;
-    shardUniforms.uDispersion.value = dispLevel * 1.15;
-    shardUniforms.uPointer.value.set(pointerX, pointerY);
-
-    particleUniforms.uTime.value = t;
-    particleUniforms.uScroll.value = scroll;
-
-    const baseCamX = sampleKeyframes(camXKeys, scroll);
-    const baseCamY = sampleKeyframes(camYKeys, scroll);
-    const baseCamZ = sampleKeyframes(camZKeys, scroll);
-
-    camera.position.x = baseCamX + pointerX * (isMobile ? 0.55 : 0.95) * motionScale;
-    camera.position.y = baseCamY - pointerY * (isMobile ? 0.4 : 0.68) * motionScale;
-    camera.position.z = baseCamZ;
-    camera.lookAt(
-      sampleKeyframes(sculpXKeys, scroll) * 0.35,
-      sampleKeyframes(sculpYKeys, scroll) * 0.4,
-      0
-    );
-
-    sculptureGroup.position.x = sampleKeyframes(sculpXKeys, scroll) - pointerX * 0.22 * motionScale;
-    sculptureGroup.position.y = sampleKeyframes(sculpYKeys, scroll) + pointerY * 0.16 * motionScale;
-    const sc = sampleKeyframes(sculpScaleKeys, scroll);
-    sculptureGroup.scale.setScalar(sc);
-
-    coreMesh.rotation.y = t * 0.24 + scroll * 2.2;
-    coreMesh.rotation.x = t * 0.16 + pointerY * 0.35;
-    const breath = 1.0 + Math.sin(t * 1.35) * 0.045;
-    coreMesh.scale.setScalar(breath);
-    haloSprite.scale.setScalar(5.2 + Math.sin(t * 1.35) * 0.32 + Math.sin(scroll * Math.PI) * 0.55);
-
-    glassKnot.rotation.y = t * 0.18 + scroll * 3.1 + pointerX * 0.45;
-    glassKnot.rotation.x = t * 0.11 + scroll * 1.4 - pointerY * 0.38;
-    glassKnot.rotation.z = scroll * 0.85;
-
-    outerLens.rotation.y = -t * 0.09 - scroll * 1.6 + pointerX * 0.25;
-    outerLens.rotation.x = t * 0.06 + pointerY * 0.22;
-
-    const ringExpand = 1.0 + smoothstep(0.35, 0.72, scroll) * 0.22 - smoothstep(0.75, 1.0, scroll) * 0.14;
-    rings.forEach((r, idx) => {
-      r.uniforms.uTime.value = t;
-      r.mesh.rotation.z = t * (0.12 + idx * 0.05) * (idx % 2 === 0 ? 1 : -1) + scroll * (1.2 + idx * 0.5);
-      r.mesh.rotation.x = r.cfg.tiltX + Math.sin(scroll * Math.PI * 1.5 + idx) * 0.32 + pointerY * 0.14;
-      r.mesh.rotation.y = r.cfg.tiltY + pointerX * 0.18;
-      r.mesh.scale.setScalar(ringExpand);
-    });
-
-    const fanOut = 1.0 + smoothstep(0.2, 0.75, scroll) * 0.38;
-    shards.forEach((s) => {
-      s.mesh.position.x = s.basePos.x * fanOut + pointerX * (0.35 + s.depthWeight * 0.65) * motionScale;
-      s.mesh.position.y =
-        s.basePos.y + Math.sin(t * s.speed + s.phase) * 0.26 - pointerY * (0.28 + s.depthWeight * 0.45) * motionScale;
-      s.mesh.position.z = s.basePos.z + Math.cos(t * s.speed * 0.8 + s.phase) * 0.2;
-      s.mesh.rotation.x += 0.003 * motionScale;
-      s.mesh.rotation.y += 0.004 * motionScale;
-    });
-
-    particles.rotation.y = pointerX * 0.12 * motionScale + scroll * 0.28;
-    particles.rotation.x = -pointerY * 0.09 * motionScale;
-
-    renderer.render(scene, camera);
-  }
-
-  return { resize, render };
-}
